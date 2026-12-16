@@ -23,6 +23,13 @@ const fullTitle = title ? `${title} · ${t.app.nombre}` : t.app.nombre;
     <title>{fullTitle}</title>
   </head>
   <body>
+    <!-- Fondo decorativo: berenjenas flotando detrás de todo. -->
+    <canvas id="fondo" data-emoji={t.app.emoji} class="pointer-events-none fixed inset-0 -z-10 h-full w-full opacity-15 print:hidden" aria-hidden="true"></canvas>
     <slot />
+    <script>
+      import { startBackground } from '../components/background.ts';
+      const canvas = document.querySelector<HTMLCanvasElement>('#fondo');
+      if (canvas) startBackground(canvas, canvas.dataset['emoji'] ?? '');
+    </script>
   </body>
 </html>

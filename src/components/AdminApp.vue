@@ -4,6 +4,7 @@ import { t } from '../i18n/es.ts';
 import { api, go } from './api.ts';
 import AdminCatalog from './AdminCatalog.vue';
 import AdminReview from './AdminReview.vue';
+import AdminSuggestions from './AdminSuggestions.vue';
 import AdminTrades from './AdminTrades.vue';
 import AvatarImg from './AvatarImg.vue';
 import PlazaChat from './PlazaChat.vue';
@@ -16,9 +17,10 @@ import CodeCards, { type IssuedCode } from './CodeCards.vue';
  */
 const props = defineProps<{ adminId: number }>();
 
-type Tab = 'plazas' | 'catalogo' | 'revision' | 'trueques' | 'plaza';
+type Tab = 'plazas' | 'catalogo' | 'revision' | 'trueques' | 'plaza' | 'buzon';
 const tab = ref<Tab>('plazas');
 const reviewCount = ref(0);
+const unreadSuggestions = ref(0);
 interface Seat {
   id: number;
   seat: number;
@@ -55,23 +57,26 @@ function seatState(seat: Seat): string {
 }
 
 async function load() {
-  const [result, review] = await Promise.all([
+  const [result, review, suggestions] = await Promise.all([
     api<{ seats: Seat[] }>('/api/admin/seats'),
     api<{ items: unknown[] }>('/api/admin/revision'),
+    api<{ items: { read: boolean }[] }>('/api/admin/sugerencias'),
   ]);
   loading.value = false;
   if (result.ok) seats.value = result.data.seats;
   else error.value = result.data.message ?? t.comun.errorGenerico;
   if (review.ok) reviewCount.value = review.data.items.length;
+  if (suggestions.ok) unreadSuggestions.value = suggestions.data.items.filter((i) => !i.read).length;
 }
 
-// El contador de «Revisión» va aparte (superpuesto), para que la pestaña no cambie de tamaño al cargarlo.
+// Los contadores de «Revisión» y «Buzón» van aparte (superpuesto), para que la pestaña no cambie de tamaño al cargarlo.
 const tabs = computed<{ key: Tab; label: string; count?: number }[]>(() => [
   { key: 'plazas', label: t.adminCatalogo.pestanaPlazas },
   { key: 'catalogo', label: t.adminCatalogo.pestanaCatalogo },
   { key: 'revision', label: t.adminCatalogo.pestanaRevision, count: reviewCount.value },
   { key: 'trueques', label: t.adminTrueques.pestana },
   { key: 'plaza', label: t.plaza.adminTitulo },
+  { key: 'buzon', label: t.sugerencias.adminPestana, count: unreadSuggestions.value },
 ]);
 
 async function issue(body: { seatId: number } | { onlyMissing: true }) {
@@ -158,7 +163,7 @@ onMounted(load);
       <CodeCards :codes="codes" :address="address" />
     </section>
 
-    <nav v-if="codes.length === 0" class="mb-6 grid grid-cols-2 gap-2 sm:grid-cols-5 print:hidden" :aria-label="t.nav.principal">
+    <nav v-if="codes.length === 0" class="mb-6 grid grid-cols-2 gap-2 sm:grid-cols-3 print:hidden" :aria-label="t.nav.principal">
       <button
         v-for="item in tabs"
         :key="item.key"
@@ -181,6 +186,7 @@ onMounted(load);
     <AdminCatalog v-if="codes.length === 0 && tab === 'catalogo'" />
     <AdminReview v-else-if="codes.length === 0 && tab === 'revision'" @count="reviewCount = $event" />
     <AdminTrades v-else-if="codes.length === 0 && tab === 'trueques'" />
+    <AdminSuggestions v-else-if="codes.length === 0 && tab === 'buzon'" @count="unreadSuggestions = $event" />
     <section v-else-if="codes.length === 0 && tab === 'plaza'" class="space-y-3 print:hidden" style="--plaza-offset: 19rem">
       <h1>{{ t.plaza.titulo }}</h1>
       <p class="hint">{{ t.plaza.adminAyuda }}</p>

@@ -8,6 +8,7 @@ import MyStockView from './MyStockView.vue';
 import PasswordForm from './PasswordForm.vue';
 import PlazaChat from './PlazaChat.vue';
 import StocksView from './StocksView.vue';
+import SuggestionBox from './SuggestionBox.vue';
 import TradeComposer from './TradeComposer.vue';
 import TradeDetail from './TradeDetail.vue';
 import TruequesView from './TruequesView.vue';
@@ -28,10 +29,18 @@ const props = defineProps<{
   minPasswordLength: number;
 }>();
 
+// Lo guardado (lo que se ve en la cabecera) y el borrador de Ajustes, que no se aplica hasta guardar.
+const currentNick = ref(props.nick);
 const currentAvatar = ref(props.avatar);
+const draftNick = ref(props.nick);
+const draftAvatar = ref(props.avatar);
 const menuOpen = ref(false);
-const avatarMessage = ref('');
-const avatarError = ref('');
+const saving = ref(false);
+const profileMessage = ref('');
+const profileError = ref('');
+const nickChanged = computed(() => draftNick.value.trim() !== currentNick.value);
+const avatarChanged = computed(() => draftAvatar.value !== currentAvatar.value);
+const dirty = computed(() => nickChanged.value || avatarChanged.value);
 
 /** Navegación inferior: tres secciones. El inicio está en el logo; la Plaza, en el menú y en los puntos donde es útil. */
 const items = [
@@ -56,6 +65,7 @@ const view = computed(() => {
   if (path.value === '/app/trueques/nuevo') return 'trueque-nuevo';
   if (tradeId.value !== undefined) return 'trueque-detalle';
   if (path.value === '/app/plaza') return 'plaza';
+  if (path.value === '/app/sugerencias') return 'sugerencias';
   return items.find((i) => i.href === path.value)?.key ?? 'inicio';
 });
 
@@ -67,6 +77,7 @@ const title = computed(() => {
   if (view.value === 'trueque-nuevo') return numberParam('contra') === undefined ? t.trueques.nuevaTitulo : t.trueques.contraTitulo;
   if (view.value === 'trueque-detalle') return t.trueques.titulo;
   if (view.value === 'plaza') return t.plaza.titulo;
+  if (view.value === 'sugerencias') return t.sugerencias.titulo;
   if (view.value === 'inicio') return t.nav.inicio;
   return items.find((i) => i.key === view.value)?.label ?? t.nav.inicio;
 });
@@ -108,17 +119,35 @@ function avatarName(file: string): string {
   return file.replace(/\.[^.]+$/, '').replace(/[-_]+/g, ' ');
 }
 
-async function pickAvatar(file: string) {
-  avatarMessage.value = '';
-  avatarError.value = '';
-  const previous = currentAvatar.value;
-  currentAvatar.value = file; // cambio al instante
-  const result = await api('/api/me/avatar', { body: { avatar: file } });
-  if (result.ok) avatarMessage.value = t.ajustes.avatarCambiado;
-  else {
-    currentAvatar.value = previous;
-    avatarError.value = result.data.message ?? t.ajustes.avatarError;
+function clearProfileStatus() {
+  profileMessage.value = '';
+  profileError.value = '';
+}
+
+function pickAvatar(file: string) {
+  clearProfileStatus();
+  draftAvatar.value = file;
+}
+
+async function saveProfile() {
+  if (!dirty.value || saving.value) return;
+  clearProfileStatus();
+  saving.value = true;
+  // Solo se envía lo que ha cambiado.
+  const result = await api<{ nick: string; avatar: string | null }>('/api/me/perfil', {
+    body: {
+      ...(nickChanged.value ? { nick: draftNick.value } : {}),
+      ...(avatarChanged.value ? { avatar: draftAvatar.value } : {}),
+    },
+  });
+  saving.value = false;
+  if (!result.ok) {
+    profileError.value = result.data.message ?? t.comun.errorGenerico;
+    return;
   }
+  currentNick.value = draftNick.value = result.data.nick;
+  currentAvatar.value = draftAvatar.value = result.data.avatar;
+  profileMessage.value = t.ajustes.guardado;
 }
 
 async function logout() {
@@ -164,8 +193,8 @@ onBeforeUnmount(() => {
             :aria-label="t.nav.menuUsuario"
             @click="menuOpen = !menuOpen"
           >
-            <AvatarImg :avatar="currentAvatar" :nick="nick" size="sm" />
-            <span class="font-semibold">{{ nick }}</span>
+            <AvatarImg :avatar="currentAvatar" :nick="currentNick" size="sm" />
+            <span class="font-semibold">{{ currentNick }}</span>
           </button>
           <div
             v-if="menuOpen"
@@ -177,6 +206,9 @@ onBeforeUnmount(() => {
             </a>
             <a role="menuitem" href="/app/ajustes" class="flex min-h-12 items-center rounded-lg px-3 font-semibold hover:bg-berenjena-50">
               {{ t.nav.ajustes }}
+            </a>
+            <a role="menuitem" href="/app/sugerencias" class="flex min-h-12 items-center rounded-lg px-3 font-semibold hover:bg-berenjena-50">
+              {{ t.sugerencias.menu }}
             </a>
             <button role="menuitem" type="button" class="flex min-h-12 w-full items-center rounded-lg px-3 text-left font-semibold hover:bg-berenjena-50" @click="logout">
               {{ t.nav.salir }}
@@ -192,7 +224,7 @@ onBeforeUnmount(() => {
       <!-- Inicio: bienvenida y explicación de la unidad de cuenta -->
       <section v-if="view === 'inicio'" class="space-y-5">
         <div class="card">
-          <h2 class="mb-2">{{ t.inicio.bienvenida(nick) }}</h2>
+          <h2 class="mb-2">{{ t.inicio.bienvenida(currentNick) }}</h2>
           <p>{{ t.inicio.queEs }}</p>
         </div>
         <div class="card border-berenjena-200 bg-berenjena-50">
@@ -211,20 +243,40 @@ onBeforeUnmount(() => {
             <li v-for="paso in t.inicio.pasos" :key="paso">{{ paso }}</li>
           </ul>
         </div>
+        <div class="card">
+          <h2 class="mb-2">{{ t.sugerencias.titulo }}</h2>
+          <p class="mb-4">{{ t.sugerencias.inicioTexto }}</p>
+          <a href="/app/sugerencias" class="btn-secondary">{{ t.sugerencias.ir }}</a>
+        </div>
       </section>
 
       <!-- Ajustes -->
       <section v-else-if="view === 'ajustes'" class="space-y-6">
-        <div class="card">
-          <h2 class="mb-1">{{ t.ajustes.avatarTitulo }}</h2>
+        <form class="card" novalidate @submit.prevent="saveProfile">
+          <h2 class="mb-4">{{ t.ajustes.perfilTitulo }}</h2>
+          <label class="label" for="profile-nick">{{ t.ajustes.nick }}</label>
+          <input
+            id="profile-nick"
+            v-model="draftNick"
+            class="input"
+            type="text"
+            maxlength="20"
+            autocomplete="off"
+            autocapitalize="words"
+            spellcheck="false"
+            aria-describedby="profile-nick-help"
+            @input="clearProfileStatus"
+          />
+          <p id="profile-nick-help" class="hint mt-1 mb-5">{{ t.ajustes.nickAyuda }}</p>
+          <h3 class="label">{{ t.ajustes.avatarTitulo }}</h3>
           <p class="hint mb-4">{{ t.ajustes.avatarAyuda }}</p>
           <ul class="grid grid-cols-3 gap-3 sm:grid-cols-4 md:grid-cols-5">
             <li v-for="file in avatars" :key="file">
               <button
                 type="button"
                 class="flex min-h-12 w-full items-center justify-center rounded-2xl border-2 p-1"
-                :class="file === currentAvatar ? 'border-berenjena-700 bg-berenjena-100' : 'border-transparent hover:border-berenjena-200'"
-                :aria-pressed="file === currentAvatar"
+                :class="file === draftAvatar ? 'border-berenjena-700 bg-berenjena-100' : 'border-transparent hover:border-berenjena-200'"
+                :aria-pressed="file === draftAvatar"
                 :aria-label="t.ajustes.avatarOpcion(avatarName(file))"
                 @click="pickAvatar(file)"
               >
@@ -232,18 +284,22 @@ onBeforeUnmount(() => {
               </button>
             </li>
           </ul>
-          <p v-if="avatarMessage" class="alert-ok mt-4" role="status">{{ avatarMessage }}</p>
-          <p v-if="avatarError" class="alert-error mt-4" role="alert">{{ avatarError }}</p>
-        </div>
+          <p v-if="profileError" class="alert-error mt-4" role="alert">{{ profileError }}</p>
+          <p v-if="profileMessage" class="alert-ok mt-4" role="status">{{ profileMessage }}</p>
+          <p v-if="dirty" class="hint mt-4" role="status">{{ t.ajustes.sinGuardar }}</p>
+          <button type="submit" class="btn-primary mt-4 w-full sm:w-auto" :disabled="!dirty || saving">
+            {{ saving ? t.ajustes.guardando : t.ajustes.guardar }}
+          </button>
+        </form>
 
         <div class="card">
           <h2 class="mb-4">{{ t.clave.tituloVoluntario }}</h2>
-          <PasswordForm :nick="nick" :forced="false" :min-length="minPasswordLength" />
+          <PasswordForm :nick="currentNick" :forced="false" :min-length="minPasswordLength" />
         </div>
       </section>
 
       <StocksView v-else-if="view === 'stocks'" :my-id="userId" />
-      <MyStockView v-else-if="view === 'mi-stock'" :nick="nick" :avatar="currentAvatar" />
+      <MyStockView v-else-if="view === 'mi-stock'" :nick="currentNick" :avatar="currentAvatar" />
       <TruequesView v-else-if="view === 'trueques'" @unread="unread = $event" />
       <TradeComposer
         v-else-if="view === 'trueque-nuevo'"
@@ -254,6 +310,7 @@ onBeforeUnmount(() => {
       />
       <TradeDetail v-else-if="view === 'trueque-detalle' && tradeId !== undefined" :trade-id="tradeId" />
       <PlazaChat v-else-if="view === 'plaza'" :my-id="userId" />
+      <SuggestionBox v-else-if="view === 'sugerencias'" />
 
       <!-- Secciones de fases posteriores -->
       <section v-else class="card text-center">

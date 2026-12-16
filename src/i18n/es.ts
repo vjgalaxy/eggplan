@@ -144,12 +144,48 @@ export const t = {
 
   ajustes: {
     titulo: 'Ajustes',
+    perfilTitulo: 'Tu perfil',
+    nick: 'Tu nick',
+    nickAyuda: 'Una sola palabra, de 3 a 20 letras. Es el nombre que ven las demás familias y el que tocas para entrar.',
     avatarTitulo: 'Tu avatar',
-    avatarAyuda: 'Toca el que más te guste. Se cambia al instante.',
-    avatarActual: 'Avatar actual',
-    avatarCambiado: 'Avatar cambiado.',
-    avatarError: 'No hemos podido cambiar el avatar.',
+    avatarAyuda: 'Toca el que más te guste y guarda los cambios.',
     avatarOpcion: (nombre: string) => `Elegir el avatar ${nombre}`,
+    guardar: 'Guardar cambios',
+    guardando: 'Guardando…',
+    sinGuardar: 'Tienes cambios sin guardar.',
+    guardado: 'Cambios guardados.',
+    errores: {
+      invalid_avatar: 'Ese avatar no está disponible.',
+      nick_invalid: 'El nick debe ser una sola palabra, de 3 a 20 letras.',
+      nick_reserved: 'Ese nick está reservado.',
+      nick_taken: 'Ese nick ya lo usa otra familia. Elige otro.',
+    },
+  },
+
+  /** Buzón de sugerencias */
+  sugerencias: {
+    titulo: 'Buzón de sugerencias',
+    menu: 'Sugerencias',
+    intro: '¿Qué mejorarías? La administración leerá tu mensaje junto con tu nick. Las demás familias no lo ven.',
+    escribir: 'Tu sugerencia',
+    enviar: 'Enviar sugerencia',
+    enviando: 'Enviando…',
+    enviada: '¡Gracias! Tu sugerencia ha llegado a la administración.',
+    caracteres: (n: number, max: number) => `${n} de ${max}`,
+    inicioTexto: '¿Echas algo en falta o algo no se entiende? Cuéntaselo a la administración.',
+    ir: 'Dejar una sugerencia',
+    errores: {
+      empty: 'Escribe algo antes de enviar.',
+      too_long: `El texto es demasiado largo: como mucho ${config.sugerencias.maxCaracteres} letras.`,
+      too_many: 'Hoy ya has enviado varias sugerencias. Puedes enviar más mañana.',
+      blocked: 'Tu plaza está bloqueada y no puede escribir.',
+    },
+    adminPestana: 'Buzón',
+    adminAyuda: 'Sugerencias de las familias, las más recientes primero.',
+    adminVacio: 'El buzón está vacío.',
+    adminNueva: 'Nueva',
+    adminMarcarLeida: 'Marcar como leída',
+    adminMarcarSinLeer: 'Marcar como sin leer',
   },
 
   errores: {

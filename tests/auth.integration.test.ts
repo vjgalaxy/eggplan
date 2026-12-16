@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import type { Db } from '../src/lib/db/index.ts';
 import { makeTestDb } from './helpers/test-db.ts';
 import { ensureSeeded } from '../src/lib/auth/seed.ts';
-import { changePassword, login, setAvatar } from '../src/lib/auth/service.ts';
+import { changePassword, login, updateProfile } from '../src/lib/auth/service.ts';
 import { resolveSession, revokeUserSessions, createSession } from '../src/lib/auth/sessions.ts';
 import { issueInitialCodes, listSeats, renameSeat, setSeatBlocked } from '../src/lib/auth/admin.ts';
 import { findUserByNick, listLoginCards } from '../src/lib/auth/users.ts';
@@ -302,14 +302,40 @@ describe('sesiones', () => {
   });
 });
 
-describe('avatar', () => {
+describe('perfil', () => {
   it('solo acepta archivos de la lista', async () => {
     const id = await seatId('Meco');
-    expect(await setAvatar(db, id, 'avatar-3.webp', AVATARS)).toEqual({ ok: true });
+    expect(await updateProfile(db, id, { avatar: 'avatar-3.webp' }, AVATARS)).toEqual({ ok: true, nick: 'Meco', avatar: 'avatar-3.webp' });
+    expect(await updateProfile(db, id, { avatar: '../secreto.svg' }, AVATARS)).toEqual({ ok: false, code: 'invalid_avatar' });
+    expect(await updateProfile(db, id, { avatar: 'https://evil.example/a.svg' }, AVATARS)).toEqual({ ok: false, code: 'invalid_avatar' });
     expect((await findUserByNick(db, 'Meco', 'member'))?.avatar).toBe('avatar-3.webp');
-    expect(await setAvatar(db, id, '../secreto.svg', AVATARS)).toEqual({ ok: false, code: 'invalid_avatar' });
-    expect(await setAvatar(db, id, 'https://evil.example/a.svg', AVATARS)).toEqual({ ok: false, code: 'invalid_avatar' });
-    expect((await findUserByNick(db, 'Meco', 'member'))?.avatar).toBe('avatar-3.webp');
+  });
+
+  it('cambia el nick propio y se entra con el nuevo, con la misma clave', async () => {
+    await activate('Meco');
+    const id = await seatId('Meco');
+    expect(await updateProfile(db, id, { nick: ' Lareira ' }, AVATARS)).toMatchObject({ ok: true, nick: 'Lareira' });
+    expect((await memberLogin('lareira', 'mi huerta en agosto')).ok).toBe(true);
+    expect((await memberLogin('Meco', 'mi huerta en agosto')).ok).toBe(false);
+  });
+
+  it('rechaza nicks mal formados, reservados o ya usados (aunque cambien las tildes)', async () => {
+    const id = await seatId('Meco');
+    const rename = (nick: string) => updateProfile(db, id, { nick }, AVATARS);
+    expect(await rename('dos palabras')).toEqual({ ok: false, code: 'nick_invalid' });
+    expect(await rename('Mеco')).toEqual({ ok: false, code: 'nick_invalid' }); // «е» cirílica
+    expect(await rename('Admin')).toEqual({ ok: false, code: 'nick_reserved' });
+    expect(await rename('mula')).toEqual({ ok: false, code: 'nick_taken' });
+    expect(await rename('Cigarron')).toEqual({ ok: false, code: 'nick_taken' });
+    // El propio sí se puede retocar.
+    expect(await rename('MECO')).toMatchObject({ ok: true, nick: 'MECO' });
+  });
+
+  it('si algo falla no se guarda nada', async () => {
+    const id = await seatId('Meco');
+    const before = (await findUserByNick(db, 'Meco', 'member'))?.avatar;
+    expect(await updateProfile(db, id, { nick: 'Mula', avatar: 'avatar-3.webp' }, AVATARS)).toEqual({ ok: false, code: 'nick_taken' });
+    expect((await findUserByNick(db, 'Meco', 'member'))?.avatar).toBe(before);
   });
 });
 

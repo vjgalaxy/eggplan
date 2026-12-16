@@ -104,6 +104,12 @@ Netlify Functions no admite WebSockets, así que la inmediatez se consigue consu
 
 Cuenta como actividad que llegue algo nuevo, escribir o desplazarse. Al enviar un mensaje o hacer una acción se consulta en el acto, y al volver a la pestaña también. Nunca hay dos consultas a la vez de la misma pantalla. Con 20 familias el coste es pequeño: una pestaña en calma hace 4 consultas por minuto.
 
+## Ajustes, buzón de sugerencias y fondo
+
+- **Perfil:** en Ajustes cada familia cambia su nick y su avatar y pulsa «Guardar cambios». El nick nuevo es el que aparece en la pantalla de acceso (la clave no cambia). Una sola palabra de 3 a 20 letras latinas, sin repetir el de otra plaza (no cuentan mayúsculas ni tildes). Los avisos antiguos conservan el nick que había entonces.
+- **Buzón de sugerencias:** `/app/sugerencias` (menú de la cuenta e inicio). La administración las lee en la pestaña «Buzón», con el nick de quien escribe, y las marca como leídas. Límites en `config.sugerencias`.
+- **Fondo:** berenjenas flotando en un `<canvas>` detrás de la página (`src/components/particles.ts` es la física, `background.ts` el dibujo). La intensidad es la clase `opacity-15` de `Base.astro`. Con «reducir movimiento» activado en el sistema se quedan quietas.
+
 ## Emojis de productos
 
 Cada artículo muestra un emoji decorativo (los lectores de pantalla lo ignoran). Se calcula al mostrarlo a partir del nombre, sin guardarlo en la base de datos, así que vale también para los productos propios. Las reglas están en `src/data/emojis.ts` (datos de la comunidad): frases, palabras —gana la primera palabra del nombre que coincida, para que «Zumo de manzana» sea 🧃—, y como respaldo la categoría y el tipo. Un test comprueba que todos los productos del catálogo tienen un emoji propio.

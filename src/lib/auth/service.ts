@@ -1,5 +1,5 @@
 /**
- * Casos de uso de acceso: login, cambio de clave, avatar. Reciben la `Db` y los datos como
+ * Casos de uso de acceso: login, cambio de clave, perfil. Reciben la `Db` y los datos como
  * parámetros (sin tocar `Request`/cookies) para poder probarlos con tests de integración.
  */
 import { createHash, timingSafeEqual } from 'node:crypto';
@@ -7,11 +7,12 @@ import type { Db } from '../db/index.ts';
 import { config } from '../../data/config.ts';
 import { checkPassword, type PasswordProblem } from '../domain/password-policy.ts';
 import { isValidAvatar } from '../domain/avatars.ts';
+import { validateNick } from '../domain/nick.ts';
 import { hashPassword, verifyPassword } from '../security/password.ts';
 import { normalizeCode } from '../security/tokens.ts';
 import { attemptKeys, checkLock, clearNickFailures, purgeOldAttempts, recordFailure } from './rate-limit.ts';
 import { createSession, revokeUserSessions } from './sessions.ts';
-import { findUserByNick, toPublicUser, type PublicUser, type Role } from './users.ts';
+import { findUserByNick, isNickTaken, toPublicUser, type PublicUser, type Role } from './users.ts';
 
 export type LoginResult =
   | { ok: true; token: string; expiresAt: Date; user: PublicUser }
@@ -137,10 +138,40 @@ export async function changePassword(db: Db, input: ChangePasswordInput): Promis
   return { ok: true };
 }
 
-export type SetAvatarResult = { ok: true } | { ok: false; code: 'invalid_avatar' };
+export type UpdateProfileResult =
+  | { ok: true; nick: string; avatar: string | null }
+  | { ok: false; code: 'invalid_avatar' | 'nick_invalid' | 'nick_reserved' | 'nick_taken' };
 
-export async function setAvatar(db: Db, userId: number, avatar: unknown, available: readonly string[]): Promise<SetAvatarResult> {
-  if (!isValidAvatar(avatar, available)) return { ok: false, code: 'invalid_avatar' };
-  await db.query('UPDATE users SET avatar = $2 WHERE id = $1', [userId, avatar]);
-  return { ok: true };
+/** Cambia el nick y/o el avatar propios. Se guarda todo o nada. */
+export async function updateProfile(
+  db: Db,
+  userId: number,
+  changes: { nick?: string | undefined; avatar?: string | undefined },
+  available: readonly string[],
+): Promise<UpdateProfileResult> {
+  const { avatar } = changes;
+  if (avatar !== undefined && !isValidAvatar(avatar, available)) return { ok: false, code: 'invalid_avatar' };
+
+  let nick: string | undefined;
+  if (changes.nick !== undefined) {
+    const valid = validateNick(changes.nick);
+    if (!valid.ok) return { ok: false, code: valid.reason === 'reservado' ? 'nick_reserved' : 'nick_invalid' };
+    nick = valid.nick;
+  }
+
+  try {
+    return await db.tx(async (q): Promise<UpdateProfileResult> => {
+      if (nick !== undefined && (await isNickTaken(q, nick, userId))) return { ok: false, code: 'nick_taken' };
+      const { rows } = await q.query<{ nick: string; avatar: string | null }>(
+        'UPDATE users SET nick = coalesce($2, nick), avatar = coalesce($3, avatar) WHERE id = $1 RETURNING nick, avatar',
+        [userId, nick ?? null, avatar ?? null],
+      );
+      const row = rows[0] as { nick: string; avatar: string | null };
+      return { ok: true, nick: row.nick, avatar: row.avatar };
+    });
+  } catch (error) {
+    // Dos personas eligiendo el mismo nick a la vez: lo frena el índice único de la base de datos.
+    if ((error as { code?: unknown } | null)?.code === '23505') return { ok: false, code: 'nick_taken' };
+    throw error;
+  }
 }

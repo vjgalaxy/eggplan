@@ -1,4 +1,5 @@
 import type { Queryable } from '../db/index.ts';
+import { fold } from '../domain/password-policy.ts';
 
 export type Role = 'member' | 'admin';
 export type SeatStatus = 'sin_activar' | 'activo' | 'bloqueado';
@@ -42,6 +43,12 @@ export async function findUserByNick(db: Queryable, nick: string, role: Role): P
     [nick.trim(), role],
   );
   return rows[0] ?? null;
+}
+
+/** ¿Usa ya ese nick otra persona? No distingue mayúsculas ni tildes, para que no haya dos casi iguales. */
+export async function isNickTaken(q: Queryable, nick: string, exceptUserId: number): Promise<boolean> {
+  const { rows } = await q.query<{ nick: string }>('SELECT nick FROM users WHERE id <> $1', [exceptUserId]);
+  return rows.some((r) => fold(r.nick) === fold(nick));
 }
 
 /** Tarjetas del login: solo datos públicos. `canLogin` = la plaza ya tiene código o clave. */

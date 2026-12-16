@@ -6,6 +6,7 @@
  */
 import type { Db, Queryable } from '../db/index.ts';
 import { validateNick } from '../domain/nick.ts';
+import { isNickTaken } from './users.ts';
 import { hashPassword } from '../security/password.ts';
 import { newInitialCode } from '../security/tokens.ts';
 import { revokeUserSessions } from './sessions.ts';
@@ -150,8 +151,7 @@ export async function renameSeat(db: Db, adminId: number, seatId: number, newNic
   return db.tx(async (q) => {
     const { rows: current } = await q.query<{ nick: string }>(`SELECT nick FROM users WHERE id = $1 AND role = 'member'`, [seatId]);
     if (!current[0]) return { ok: false, code: 'not_found' } as const;
-    const { rows: clash } = await q.query(`SELECT 1 FROM users WHERE lower(nick) = lower($1) AND id <> $2`, [valid.nick, seatId]);
-    if (clash.length > 0) return { ok: false, code: 'nick_taken' } as const;
+    if (await isNickTaken(q, valid.nick, seatId)) return { ok: false, code: 'nick_taken' } as const;
     await q.query('UPDATE users SET nick = $2 WHERE id = $1', [seatId, valid.nick]);
     await audit(q, adminId, 'plaza_renombrada', current[0].nick, { nuevo: valid.nick });
     return { ok: true } as const;

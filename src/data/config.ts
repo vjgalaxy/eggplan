@@ -43,6 +43,9 @@ export const config = {
   /** Contador de avisos de la navegación (consulta ligera; solo con la pestaña visible). */
   avisos: { pollingMs: 10_000 },
 
+  /** Buzón de sugerencias. El máximo de letras coincide con el CHECK de la migración 0006. */
+  sugerencias: { maxCaracteres: 1000, maxPorDia: 5 },
+
   /** Factor de valor por estado del bien (Fase 1). */
   factoresEstado: { nuevo: 1, bueno: 0.75, usado: 0.5, para_reparar: 0.25 },
 
