@@ -220,6 +220,43 @@ export async function listVisible(
   return { families, items: rows.map((r) => toView(r, options.includeAll === true)) };
 }
 
+export interface RecentExample {
+  id: number;
+  nick: string;
+  avatar: string | null;
+  nombre: string;
+  categoria: string;
+  tipo: Tipo;
+  at: string;
+}
+
+/**
+ * Lo último que han subido las demás familias y que se puede pedir ahora (activo, con cantidad
+ * libre, de plazas no bloqueadas). Para la burbuja de novedades.
+ */
+export async function listRecentExamples(db: Queryable, excludeUserId: number, limit: number): Promise<RecentExample[]> {
+  const { rows } = await db.query<{ id: number; nick: string; avatar: string | null; nombre: string; categoria: string; tipo: Tipo; created_at: Date }>(
+    `SELECT s.id, u.nick, u.avatar, COALESCE(c.nombre, s.custom_name) AS nombre,
+            COALESCE(c.category_slug, s.custom_category) AS categoria, COALESCE(c.tipo, s.tipo) AS tipo, s.created_at
+       FROM stock_items s
+       JOIN users u ON u.id = s.user_id
+       LEFT JOIN catalog_items c ON c.id = s.catalog_item_id
+      WHERE s.estado = 'activo' AND s.cantidad > s.reservado AND s.user_id <> $1
+        AND u.role = 'member' AND u.status <> 'bloqueado'
+      ORDER BY s.created_at DESC, s.id DESC LIMIT $2`,
+    [excludeUserId, limit],
+  );
+  return rows.map((r) => ({
+    id: r.id,
+    nick: r.nick,
+    avatar: r.avatar,
+    nombre: r.nombre,
+    categoria: r.categoria,
+    tipo: r.tipo,
+    at: new Date(r.created_at).toISOString(),
+  }));
+}
+
 // --- Alta ------------------------------------------------------------------------------------
 
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;

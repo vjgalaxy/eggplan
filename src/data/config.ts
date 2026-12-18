@@ -31,6 +31,8 @@ export const config = {
     minMsEntreMensajes: 2_000,
     /** Mensajes que se muestran al abrir la Plaza (con «cargar anteriores» para ver más). */
     ultimos: 100,
+    /** Minutos durante los que las altas seguidas de una familia se agrupan en un mismo aviso. */
+    agruparAvisosMin: 10,
   },
 
   /**
@@ -39,6 +41,22 @@ export const config = {
    * `reposoTrasMs` de calma. Con la pestaña oculta no consultan nada.
    */
   tiempoReal: { rapidoMs: 3_000, reposoMs: 15_000, reposoTrasMs: 120_000 },
+
+  /**
+   * Burbuja de novedades: invita a mirar los stocks con un ejemplo de lo último que ha subido otra
+   * familia. Aparece nada más entrar (a los `primeraTrasSeg` segundos), otra vez al cabo de
+   * `siguienteTrasMin` minutos, y como mucho `maxPorSesion` veces por pestaña. Se cierra sola a los `visibleSeg`.
+   */
+  burbuja: {
+    maxPorSesion: 2,
+    primeraTrasSeg: [1.5, 2.5],
+    siguienteTrasMin: [4, 9],
+    visibleSeg: 30,
+    /** Entre cuántos artículos recientes se elige el ejemplo. */
+    ejemplos: 10,
+    /** Hasta esta antigüedad se dice «hace…»; si es más antiguo, solo se cuenta el producto. */
+    recienteDias: 7,
+  },
 
   /** Contador de avisos de la navegación (consulta ligera; solo con la pestaña visible). */
   avisos: { pollingMs: 10_000 },

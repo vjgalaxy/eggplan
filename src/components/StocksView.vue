@@ -12,13 +12,14 @@ import PlazaHint from './PlazaHint.vue';
 import WantsBoard from './WantsBoard.vue';
 
 /**
- * Stocks: lo que tienen las demás familias, por familia o por producto, y el tablón «Se busca».
+ * Stocks: lo que tienen las demás familias, por producto (vista inicial) o por familia, y el tablón «Se busca».
  * El servidor ya ha quitado los artículos pausados y borrados; aquí solo se explora.
  */
-defineProps<{ myId: number }>();
+const props = defineProps<{ myId: number; /** Pestaña y búsqueda iniciales desde la URL (?tab=busca, ?q=patata), p. ej. desde la burbuja de novedades. */ startTab?: string | null; startQuery?: string | null }>();
 
-type Tab = 'familia' | 'producto' | 'busca';
-const tab = ref<Tab>('familia');
+type Tab = 'producto' | 'familia' | 'busca';
+const TABS: readonly Tab[] = ['producto', 'familia', 'busca'];
+const tab = ref<Tab>(TABS.find((k) => k === props.startTab) ?? 'producto');
 const loading = ref(true);
 const error = ref('');
 
@@ -28,7 +29,7 @@ const wants = ref<WantView[]>([]);
 const catalog = ref<CatalogData | null>(null);
 
 const selectedFamily = ref<number | null>(null);
-const query = ref('');
+const query = ref(props.startQuery?.slice(0, 80) ?? '');
 const categoryFilter = ref('');
 const tipoFilter = ref('');
 const wantStart = ref('');
@@ -39,6 +40,12 @@ const countByFamily = computed(() => {
   const counts = new Map<number, number>();
   for (const item of items.value) counts.set(item.userId, (counts.get(item.userId) ?? 0) + 1);
   return counts;
+});
+
+/** Las familias con más artículos, primero; a igualdad, se mantiene el orden de las plazas. */
+const sortedFamilies = computed(() => {
+  const size = (id: number) => countByFamily.value.get(id) ?? 0;
+  return [...families.value].sort((a, b) => size(b.id) - size(a.id));
 });
 
 const family = computed(() => families.value.find((f) => f.id === selectedFamily.value) ?? null);
@@ -88,8 +95,8 @@ function publishFromSearch() {
 onMounted(load);
 
 const tabs: { key: Tab; label: string }[] = [
-  { key: 'familia', label: t.stocks.porFamilia },
   { key: 'producto', label: t.stocks.porProducto },
+  { key: 'familia', label: t.stocks.porFamilia },
   { key: 'busca', label: t.stocks.seBusca },
 ];
 </script>
@@ -141,7 +148,7 @@ const tabs: { key: Tab; label: string }[] = [
       </div>
 
       <ul v-else class="grid gap-3 sm:grid-cols-2">
-        <li v-for="f in families" :key="f.id">
+        <li v-for="f in sortedFamilies" :key="f.id">
           <button
             type="button"
             class="card flex min-h-20 w-full items-center gap-4 text-left hover:border-berenjena-300"

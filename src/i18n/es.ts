@@ -390,6 +390,12 @@ export const t = {
     borradoAutor: 'mensaje borrado',
     borradoAdmin: 'mensaje retirado por la administración',
     anuncio: 'Anuncio',
+    /** Avisos automáticos: van detrás del nick de la familia. */
+    avisos: {
+      stock: (lista: string) => `ha añadido a su stock: ${lista}`,
+      busca: (lista: string) => `está buscando: ${lista}`,
+      yMas: (n: number) => `y ${n} más`,
+    },
     tu: 'tú',
     hoy: 'Hoy',
     ayer: 'Ayer',
@@ -420,11 +426,27 @@ export const t = {
       ir: 'Ir a la Plaza',
       stocksSinResultados: '¿Nadie lo tiene apuntado? Pregúntalo en la Plaza: quizá alguien lo tiene.',
       preguntar: 'Preguntar en la Plaza',
-      seBusca: 'También puedes preguntarlo en la Plaza: es más rápido para cosas urgentes.',
+      seBusca: 'Lo que publiques aquí se avisa solo en la Plaza.',
       trueques: '¿No sabes qué proponer? Pregunta en la Plaza qué necesita la gente.',
-      miStock: '¿Has apuntado algo nuevo? Cuéntalo en la Plaza para que lo sepan.',
-      contar: 'Contarlo en la Plaza',
+      miStock: 'Lo nuevo que apuntas se avisa solo en la Plaza.',
+      contar: 'Ver la Plaza',
     },
+  },
+
+  /** Burbuja de novedades */
+  burbuja: {
+    etiqueta: 'Novedades en los stocks',
+    cerrar: 'Cerrar este aviso',
+    titulo: '¿Has mirado hoy los stocks?',
+    porEjemplo: 'Por ejemplo,',
+    haSubido: 'ha subido',
+    verProducto: (nombre: string) => `Buscar ${nombre} en los stocks`,
+    texto: 'Las familias apuntan cosas nuevas cada día y lo avisan en la Plaza. Que no se te escape nada.',
+    verStocks: 'Ver los stocks',
+    verPlaza: 'Ir a la Plaza',
+    adminCasilla: 'Mostrar a las familias la burbuja de novedades',
+    adminAyuda: 'Al entrar (y otra vez al rato), una burbuja invita a mirar los stocks con un ejemplo de lo último que ha subido otra familia. Los avisos de la Plaza siguen igual.',
+    adminGuardado: 'Guardado',
   },
 
   /** Trueques (propuestas) */

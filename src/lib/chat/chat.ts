@@ -9,6 +9,7 @@
  *    Al borrar, el texto se elimina de la base de datos.
  *  - Los mensajes de la administración son anuncios, con estilo diferenciado.
  *  - Se puede responder a un mensaje concreto (`respuesta_a`): se muestra una cita corta del original.
+ *  - Hay además avisos automáticos (`kind = 'aviso'`, ver notices.ts), que pueden ampliarse.
  *  - Retención: lo anterior a `retencionDias` se borra de forma oportunista al publicar.
  * Los textos se guardan tal cual y la interfaz los muestra siempre como texto (nunca como HTML).
  */
@@ -22,7 +23,9 @@ export interface ChatMessageView {
   userId: number;
   nick: string;
   avatar: string | null;
-  kind: 'mensaje' | 'anuncio';
+  kind: 'mensaje' | 'anuncio' | 'aviso';
+  /** Solo en los avisos automáticos: algo nuevo en un stock o en «Se busca». */
+  avisoTipo: 'stock' | 'busca' | null;
   /** null si se ha borrado. */
   cuerpo: string | null;
   createdAt: string;
@@ -49,7 +52,8 @@ interface RawMessage {
   user_id: number;
   nick: string;
   avatar: string | null;
-  kind: 'mensaje' | 'anuncio';
+  kind: 'mensaje' | 'anuncio' | 'aviso';
+  aviso_tipo: 'stock' | 'busca' | null;
   cuerpo: string | null;
   created_at: Date;
   deleted_at: Date | null;
@@ -61,7 +65,7 @@ interface RawMessage {
 }
 
 const SELECT = `
-  SELECT m.id, m.user_id, u.nick, u.avatar, m.kind, m.cuerpo, m.created_at, m.deleted_at, m.deleted_by,
+  SELECT m.id, m.user_id, u.nick, u.avatar, m.kind, m.aviso_tipo, m.cuerpo, m.created_at, m.deleted_at, m.deleted_by,
          m.respuesta_a, ru.nick AS r_nick, left(r.cuerpo, ${REPLY_EXCERPT}) AS r_cuerpo, (r.deleted_at IS NOT NULL) AS r_deleted
     FROM chat_messages m
     JOIN users u ON u.id = m.user_id
@@ -74,6 +78,7 @@ const toView = (r: RawMessage): ChatMessageView => ({
   nick: r.nick,
   avatar: r.avatar,
   kind: r.kind,
+  avisoTipo: r.aviso_tipo,
   cuerpo: r.deleted_at ? null : r.cuerpo,
   createdAt: new Date(r.created_at).toISOString(),
   deleted: r.deleted_at !== null,
@@ -90,6 +95,8 @@ export interface ChatPage {
   hasMore: boolean;
   /** Ids borrados desde `deletedSince` (para quitarlos de la pantalla en el siguiente sondeo). */
   deletedIds: number[];
+  /** Avisos ampliados desde `deletedSince` (se sustituyen en pantalla). */
+  updated: ChatMessageView[];
   /** Hora del servidor: se devuelve como `deletedSince` en el siguiente sondeo. */
   now: string;
 }
@@ -126,15 +133,22 @@ export async function listMessages(
   }
 
   let deletedIds: number[] = [];
+  let updated: ChatMessageView[] = [];
+  // La hora se toma antes de mirar los cambios, para que el siguiente sondeo no se salte ninguno.
+  const { rows: clock } = await db.query<{ now: Date }>('SELECT now() AS now');
   if (options.deletedSince) {
     const since = new Date(options.deletedSince);
     if (!Number.isNaN(since.getTime())) {
       const { rows: deleted } = await db.query<{ id: number }>('SELECT id FROM chat_messages WHERE deleted_at >= $1', [since]);
       deletedIds = deleted.map((d) => d.id);
+      const { rows: edited } = await db.query<RawMessage>(`${SELECT} WHERE ${retention} AND m.edited_at >= $2 AND m.deleted_at IS NULL`, [
+        config.chat.retencionDias,
+        since,
+      ]);
+      updated = edited.map(toView);
     }
   }
-  const { rows: clock } = await db.query<{ now: Date }>('SELECT now() AS now');
-  return { messages: rows.map(toView), hasMore, deletedIds, now: new Date(clock[0]?.now ?? Date.now()).toISOString() };
+  return { messages: rows.map(toView), hasMore, deletedIds, updated, now: new Date(clock[0]?.now ?? Date.now()).toISOString() };
 }
 
 export type ChatError = 'empty' | 'too_long' | 'too_fast' | 'too_many' | 'not_found' | 'forbidden' | 'blocked' | 'reply_not_found';
@@ -162,7 +176,7 @@ export async function postChatMessage(
     const { rows: recent } = await q.query<{ last_ms: number | null; per_minute: number }>(
       `SELECT (EXTRACT(EPOCH FROM (now() - max(created_at))) * 1000)::float8 AS last_ms,
               count(*) FILTER (WHERE created_at > now() - interval '1 minute')::int AS per_minute
-         FROM chat_messages WHERE user_id = $1 AND created_at > now() - interval '1 minute'`,
+         FROM chat_messages WHERE user_id = $1 AND kind <> 'aviso' AND created_at > now() - interval '1 minute'`,
       [user.id],
     );
     const lastMs = recent[0]?.last_ms ?? null;
@@ -206,7 +220,7 @@ export async function deleteChatMessage(db: Db, user: { id: number; role: Role }
     const row = rows[0];
     if (!row || row.deleted_at !== null) return { ok: false, code: 'not_found' };
     if (user.role !== 'admin' && row.user_id !== user.id) return { ok: false, code: 'forbidden' };
-    await q.query('UPDATE chat_messages SET cuerpo = NULL, deleted_at = now(), deleted_by = $2 WHERE id = $1', [messageId, user.id]);
+    await q.query('UPDATE chat_messages SET cuerpo = NULL, aviso_nombres = NULL, deleted_at = now(), deleted_by = $2 WHERE id = $1', [messageId, user.id]);
     if (user.role === 'admin' && row.user_id !== user.id) {
       await audit(q, user.id, 'plaza_mensaje_borrado', row.nick, { mensajeId: messageId });
     }

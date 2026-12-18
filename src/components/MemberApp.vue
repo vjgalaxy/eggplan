@@ -5,6 +5,7 @@ import { t } from '../i18n/es.ts';
 import { api, go } from './api.ts';
 import AvatarImg from './AvatarImg.vue';
 import MyStockView from './MyStockView.vue';
+import NewsBubble from './NewsBubble.vue';
 import PasswordForm from './PasswordForm.vue';
 import PlazaChat from './PlazaChat.vue';
 import StocksView from './StocksView.vue';
@@ -27,6 +28,8 @@ const props = defineProps<{
   /** Cadena de consulta de la URL (p. ej. «?con=3&articulo=12»), para abrir una propuesta ya empezada. */
   search: string;
   minPasswordLength: number;
+  /** La administración puede apagar la burbuja de novedades. */
+  bubbleEnabled: boolean;
 }>();
 
 // Lo guardado (lo que se ve en la cabecera) y el borrador de Ajustes, que no se aplica hasta guardar.
@@ -68,6 +71,11 @@ const view = computed(() => {
   if (path.value === '/app/sugerencias') return 'sugerencias';
   return items.find((i) => i.href === path.value)?.key ?? 'inicio';
 });
+
+/** Pantallas donde la burbuja de novedades molestaría: la Plaza ya las muestra, y el resto son tareas a medias. */
+const bubbleAllowed = computed(
+  () => !typing.value && !menuOpen.value && !['plaza', 'trueque-nuevo', 'ajustes', 'sugerencias'].includes(view.value),
+);
 
 /** Elemento de la navegación inferior que se marca como actual. */
 const activeNav = computed(() => (view.value === 'trueque-nuevo' || view.value === 'trueque-detalle' ? 'trueques' : view.value));
@@ -298,7 +306,7 @@ onBeforeUnmount(() => {
         </div>
       </section>
 
-      <StocksView v-else-if="view === 'stocks'" :my-id="userId" />
+      <StocksView v-else-if="view === 'stocks'" :my-id="userId" :start-tab="query.get('tab')" :start-query="query.get('q')" />
       <MyStockView v-else-if="view === 'mi-stock'" :nick="currentNick" :avatar="currentAvatar" />
       <TruequesView v-else-if="view === 'trueques'" @unread="unread = $event" />
       <TradeComposer
@@ -318,6 +326,8 @@ onBeforeUnmount(() => {
         <a href="/app" class="btn-primary mt-4">{{ t.errores.irInicio }}</a>
       </section>
     </main>
+
+    <NewsBubble v-if="bubbleEnabled" :allowed="bubbleAllowed" />
 
     <!-- Navegación inferior: tres secciones, siempre con palabras. Se oculta mientras se escribe
          para que el teclado del móvil no la ponga encima del campo. -->

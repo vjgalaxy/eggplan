@@ -91,7 +91,19 @@ async function load() {
   await scrollToBottom();
 }
 
-/** Consulta lo nuevo. Devuelve true si ha llegado o se ha borrado algo (cuenta como actividad). */
+function applyUpdated(changed: ChatMessageView[]) {
+  const byId = new Map(changed.map((m) => [m.id, m]));
+  let count = 0;
+  messages.value = messages.value.map((m) => {
+    const next = byId.get(m.id);
+    if (!next || next.cuerpo === m.cuerpo) return m;
+    count += 1;
+    return next;
+  });
+  return count;
+}
+
+/** Consulta lo nuevo. Devuelve true si ha llegado, cambiado o se ha borrado algo (cuenta como actividad). */
 async function poll(): Promise<boolean> {
   if (loading.value) return false;
   const params = new URLSearchParams({ since: String(lastId.value) });
@@ -101,12 +113,13 @@ async function poll(): Promise<boolean> {
   const stick = nearBottom();
   const added = merge(result.data.messages);
   applyDeleted(result.data.deletedIds);
+  const changed = applyUpdated(result.data.updated);
   serverNow = result.data.now;
-  if (added > 0) {
+  if (added > 0 || changed > 0) {
     if (stick) await scrollToBottom();
     else unseen.value = true;
   }
-  return added > 0 || result.data.deletedIds.length > 0;
+  return added > 0 || changed > 0 || result.data.deletedIds.length > 0;
 }
 
 async function loadOlder() {
@@ -255,12 +268,17 @@ onBeforeUnmount(() => poller?.stop());
                 <span class="truncate" :class="m.replyTo.deleted ? 'italic' : ''">{{ m.replyTo.deleted ? t.plaza.citaBorrada : m.replyTo.extracto }}</span>
               </button>
 
-              <!-- Línea clásica: [hora] avatar nick: texto -->
-              <div v-if="m.kind !== 'anuncio'" class="group flex items-start gap-2 leading-snug">
+              <!-- Línea clásica: [hora] avatar nick: texto. Los avisos automáticos van resaltados. -->
+              <div
+                v-if="m.kind !== 'anuncio'"
+                class="group flex items-start gap-2 leading-snug"
+                :class="m.kind === 'aviso' ? 'rounded-lg bg-hoja-100 px-1' : ''"
+              >
                 <span class="shrink-0 pt-0.5 text-tinta-600">[{{ time(m.createdAt) }}]</span>
                 <AvatarImg :avatar="m.avatar" :nick="m.nick" size="xs" class="mt-0.5 shrink-0" />
+                <span v-if="m.kind === 'aviso'" class="shrink-0 pt-0.5" aria-hidden="true">{{ m.avisoTipo === 'busca' ? '🔎' : '🆕' }}</span>
                 <p class="min-w-0 flex-1 break-words">
-                  <span class="font-bold" :style="{ color: nickColor(m.userId) }">{{ m.nick }}<span v-if="m.userId === myId" class="font-normal text-tinta-600"> ({{ t.plaza.tu }})</span>:</span>
+                  <span class="font-bold" :style="{ color: nickColor(m.userId) }">{{ m.nick }}<span v-if="m.userId === myId" class="font-normal text-tinta-600"> ({{ t.plaza.tu }})</span><template v-if="m.kind !== 'aviso'">:</template></span>
                   <span v-if="m.deleted" class="italic text-tinta-600"> ({{ m.deletedByAdmin ? t.plaza.borradoAdmin : t.plaza.borradoAutor }})</span>
                   <span v-else class="whitespace-pre-wrap"> {{ m.cuerpo }}</span>
                 </p>

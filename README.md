@@ -64,6 +64,8 @@ Nada específico de Ourense está en el código: `src/data/config.ts`, `src/data
 
 **Datos de la comunidad.** Los sinónimos del buscador están en `src/data/sinonimos.ts`; las unidades habituales y los límites, en `src/data/config.ts`.
 
+**Avisos en la Plaza** (`src/lib/chat/notices.ts`): al añadir un artículo al stock o publicar en «Se busca» se publica solo un mensaje de esa familia. Las altas seguidas del mismo tipo se agrupan en uno si nadie ha escrito entre medias (`chat.agruparAvisosMin`). No cuentan para el límite de mensajes, y la familia o la administración pueden borrarlos.
+
 ## Trueques y avisos (Fase 2)
 
 **Ciclo de una propuesta** (`src/lib/trades/trades.ts`): `pendiente → aceptada | rechazada | cancelada | caducada | contraofertada`, y `aceptada → completada | cancelada`.

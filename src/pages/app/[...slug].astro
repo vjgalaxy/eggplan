@@ -1,11 +1,13 @@
 ---
 import Base from '../../layouts/Base.astro';
 import MemberApp from '../../components/MemberApp.vue';
-import { availableAvatars, config } from '../../lib/server.ts';
+import { availableAvatars, config, db } from '../../lib/server.ts';
+import { getSettings } from '../../lib/settings.ts';
 
 // El middleware ya ha exigido sesión de familia para llegar aquí.
 const user = Astro.locals.user;
 if (!user) return Astro.redirect('/');
+const settings = await getSettings(await db());
 ---
 
 <Base title={user.nick}>
@@ -18,5 +20,6 @@ if (!user) return Astro.redirect('/');
     pathname={Astro.url.pathname}
     search={Astro.url.search}
     minPasswordLength={config.acceso.claveMinLongitud}
+    bubbleEnabled={settings.burbujaNovedades}
   />
 </Base>

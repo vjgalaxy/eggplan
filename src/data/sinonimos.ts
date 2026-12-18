@@ -24,4 +24,6 @@ export const sinonimos: readonly (readonly string[])[] = [
   ['tomate', 'tomates'],
   ['herramienta', 'herramientas', 'ferramenta', 'ferramentas'],
   ['hora', 'horas'],
+  ['chukrut', 'chucrut'],
+  ['conserva', 'conservas', 'encurtido', 'encurtidos'],
 ];

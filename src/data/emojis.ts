@@ -42,6 +42,9 @@ export const emojis = {
     ['pan', '🍞'], ['hogaza', '🍞'], ['bica', '🍰'], ['tarta', '🍰'], ['bizcocho', '🍰'], ['empanada', '🥧'],
     ['rosquilla', '🍩'], ['filloa', '🥞'], ['orelleta', '🍪'], ['galleta', '🍪'], ['mermelada', '🫙'], ['dulce', '🫙'],
     ['compota', '🍎'], ['conserva', '🫙'], ['pimenton', '🌶️'], ['harina', '🌾'], ['aceite', '🫒'], ['vinagre', '🍶'],
+    // Conservas vegetales
+    ['aceituna', '🫒'], ['chukrut', '🥬'], ['kimchi', '🌶️'], ['berenjena', '🍆'], ['pepinillo', '🥒'],
+    ['guindilla', '🌶️'], ['encurtido', '🫙'], ['escabeche', '🫙'], ['pisto', '🍲'],
     // Bebidas
     ['vino', '🍷'], ['mosto', '🍇'], ['zumo', '🧃'], ['orujo', '🥃'], ['aguardiente', '🥃'], ['licor', '🥃'],
     ['cafe', '☕'], ['infusion', '🍵'],
@@ -69,6 +72,12 @@ export const emojis = {
     ['taladro', '🔧'], ['amoladora', '⚙️'], ['sierra', '🪚'], ['soldadora', '⚙️'], ['compresor', '⚙️'],
     ['hidrolimpiadora', '💦'], ['sulfatadora', '💦'], ['generador', '🔋'], ['biotrituradora', '⚙️'],
     ['podadora', '✂️'], ['bomba', '💧'], ['gato', '🚗'], ['herramientas', '🧰'],
+    // Herramientas de mano
+    ['azada', '⛏️'], ['sacho', '⛏️'], ['pico', '⛏️'], ['pala', '⛏️'], ['rastrillo', '🍂'], ['horca', '🔱'],
+    ['guadana', '🌾'], ['hoz', '🌾'], ['hacha', '🪓'], ['machete', '🔪'], ['serrucho', '🪚'], ['tijeras', '✂️'],
+    ['cizalla', '✂️'], ['martillo', '🔨'], ['mazo', '🔨'], ['destornillador', '🪛'], ['llaves', '🔧'],
+    ['alicates', '🗜️'], ['metrica', '📏'], ['nivel', '📏'], ['paleta', '🧱'], ['cubo', '🪣'],
+    ['regadera', '💧'], ['afilar', '🪨'],
     // Servicios
     ['albanileria', '🧱'], ['carpinteria', '🪚'], ['fontaneria', '🔧'], ['electricidad', '💡'], ['soldadura', '🔥'],
     ['poda', '✂️'], ['tala', '🪓'], ['desbroce', '🌿'], ['siega', '🌾'], ['labrado', '🚜'], ['arado', '🚜'],
@@ -102,6 +111,7 @@ export const emojis = {
     'madera-lena': '🪵',
     construccion: '🧱',
     herramientas: '🧰',
+    'herramientas-propias': '⛏️',
     servicios: '🛠️',
     artesania: '🧺',
     'lana-textil': '🧶',

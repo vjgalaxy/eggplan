@@ -3,6 +3,12 @@ import type { Db } from '../src/lib/db/index.ts';
 import { makeTestDb } from './helpers/test-db.ts';
 import { config } from '../src/data/config.ts';
 import { deleteChatMessage, listMessages, postChatMessage, purgeOldMessages } from '../src/lib/chat/chat.ts';
+import { announceStockItem, announceWant } from '../src/lib/chat/notices.ts';
+import { categorias, catalogo } from '../src/data/catalogo.ts';
+import { loadCatalog } from '../src/lib/catalog/loader.ts';
+import { addCustomArticle } from '../src/lib/stock/stock.ts';
+import { createWant } from '../src/lib/stock/wants.ts';
+import { getSettings, setBubbleEnabled } from '../src/lib/settings.ts';
 import { startAdaptivePolling, startVisiblePolling, type PollerEnv } from '../src/components/poller.ts';
 
 let db: Db;
@@ -311,5 +317,78 @@ describe('sondeo solo con la pestaña visible', () => {
     expect(state.timers.size).toBe(0);
     setVisible(true);
     expect(state.timers.size).toBe(1);
+  });
+});
+
+describe('avisos automáticos', () => {
+  beforeEach(() => loadCatalog(db, categorias, catalogo));
+
+  async function addToStock(who: { id: number }, nombre: string) {
+    const added = await addCustomArticle(db, who.id, { nombre, tipo: 'bien', categoria: 'otros', unidad: 'unidad', cantidad: 1, valueCb: 100 });
+    if (!added.ok) throw new Error(added.code);
+    await announceStockItem(db, who.id, added.value.id);
+  }
+  async function search(who: { id: number }, textoLibre: string) {
+    const made = await createWant(db, who.id, { textoLibre });
+    if (!made.ok) throw new Error(made.code);
+    await announceWant(db, who.id, made.id);
+  }
+  const lines = async () => (await listMessages(db)).messages.map((m) => [m.nick, m.kind, m.avisoTipo, m.cuerpo]);
+
+  it('anuncia lo nuevo del stock y de «Se busca»', async () => {
+    await addToStock(ana, 'Cesto grande');
+    await search(beto, 'Leña');
+    expect(await lines()).toEqual([
+      ['Peliqueiro', 'aviso', 'stock', 'ha añadido a su stock: Cesto grande'],
+      ['Cigarrón', 'aviso', 'busca', 'está buscando: Leña'],
+    ]);
+  });
+
+  it('agrupa las altas seguidas y quien ya tenía la Plaza abierta recibe el cambio', async () => {
+    await addToStock(ana, 'Cesto grande');
+    const before = await listMessages(db);
+    await addToStock(ana, 'Jabón de casa');
+    const poll = await listMessages(db, { since: before.messages[0]!.id, deletedSince: before.now });
+    expect(poll.messages).toEqual([]);
+    expect(poll.updated.map((m) => m.cuerpo)).toEqual(['ha añadido a su stock: Cesto grande, Jabón de casa']);
+  });
+
+  it('no agrupa si alguien ha escrito después, si ha pasado el plazo o si es de otro tipo', async () => {
+    await addToStock(ana, 'Uno');
+    await say(beto, '¡Qué bien!');
+    await addToStock(ana, 'Dos');
+    await age((config.chat.agruparAvisosMin + 1) * 60);
+    await addToStock(ana, 'Tres');
+    await search(ana, 'Leña');
+    expect((await listMessages(db)).messages).toHaveLength(5);
+  });
+
+  it('resume las listas largas sin pasarse del tamaño de un mensaje', async () => {
+    for (let i = 0; i < 12; i += 1) await addToStock(ana, `Producto con un nombre bastante largo número ${i}`);
+    const [only, ...others] = (await listMessages(db)).messages;
+    expect(others).toEqual([]);
+    expect(only?.cuerpo).toMatch(/ y \d+ más$/);
+    expect([...only!.cuerpo!].length).toBeLessThanOrEqual(config.chat.maxCaracteres);
+  });
+
+  it('no cuentan para el límite de mensajes y la familia puede borrarlos', async () => {
+    await addToStock(ana, 'Cesto grande');
+    const id = (await listMessages(db)).messages[0]!.id;
+    expect((await postChatMessage(db, ana, 'Pasad a verlo')).ok).toBe(true);
+    expect(await deleteChatMessage(db, ana, id)).toEqual({ ok: true });
+    const { rows } = await db.query<{ aviso_nombres: string[] | null }>('SELECT aviso_nombres FROM chat_messages WHERE id = $1', [id]);
+    expect(rows[0]?.aviso_nombres).toBeNull();
+  });
+});
+
+describe('ajuste de la burbuja de novedades', () => {
+  it('está activada por defecto; la administración la apaga y la enciende, y queda en la auditoría', async () => {
+    expect(await getSettings(db)).toEqual({ burbujaNovedades: true });
+    await setBubbleEnabled(db, admin.id, false);
+    expect(await getSettings(db)).toEqual({ burbujaNovedades: false });
+    await setBubbleEnabled(db, admin.id, true);
+    expect(await getSettings(db)).toEqual({ burbujaNovedades: true });
+    const { rows } = await db.query<{ accion: string }>(`SELECT accion FROM admin_audit WHERE accion LIKE 'burbuja_%' ORDER BY id`);
+    expect(rows.map((r) => r.accion)).toEqual(['burbuja_desactivada', 'burbuja_activada']);
   });
 });

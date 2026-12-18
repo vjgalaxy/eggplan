@@ -16,6 +16,7 @@ import {
   addCustomArticle,
   changeArticleState,
   listMine,
+  listRecentExamples,
   listVisible,
   undoDelete,
   updateArticle,
@@ -590,5 +591,31 @@ describe('Se busca', () => {
     const first = (await listOpenWants(db))[0];
     await closeWant(db, ana, first?.id as number);
     expect((await createWant(db, ana, { textoLibre: 'Una más' })).ok).toBe(true);
+  });
+});
+
+describe('ejemplos para la burbuja de novedades', () => {
+  it('lo último de las demás familias que se puede pedir: ni lo propio, ni lo pausado, ni lo agotado', async () => {
+    const add = async (who: number, nombre: string) => {
+      const made = await addCustomArticle(db, who, { ...customInput, nombre });
+      if (!made.ok) throw new Error(made.code);
+      return made.value.id;
+    };
+    await add(ana, 'Primero de Ana');
+    const pausado = await add(ana, 'Pausado de Ana');
+    const agotado = await add(ana, 'Agotado de Ana');
+    await add(beto, 'De Beto');
+    await add(ana, 'Último de Ana');
+    await changeArticleState(db, ana, pausado, 'pause');
+    await db.query('UPDATE stock_items SET reservado = cantidad WHERE id = $1', [agotado]);
+    await db.query(`UPDATE stock_items SET created_at = now() - (id * interval '1 minute') * -1`);
+
+    const forBeto = await listRecentExamples(db, beto, 10);
+    expect(forBeto.map((e) => [e.nick, e.nombre])).toEqual([
+      ['Peliqueiro', 'Último de Ana'],
+      ['Peliqueiro', 'Primero de Ana'],
+    ]);
+    expect(await listRecentExamples(db, beto, 1)).toHaveLength(1);
+    expect((await listRecentExamples(db, ana, 10)).map((e) => e.nombre)).toEqual(['De Beto']);
   });
 });

@@ -2,6 +2,7 @@
 import { computed, onMounted, ref } from 'vue';
 import { t } from '../i18n/es.ts';
 import { api, go } from './api.ts';
+import AdminBubbleToggle from './AdminBubbleToggle.vue';
 import AdminCatalog from './AdminCatalog.vue';
 import AdminReview from './AdminReview.vue';
 import AdminSuggestions from './AdminSuggestions.vue';
@@ -187,9 +188,10 @@ onMounted(load);
     <AdminReview v-else-if="codes.length === 0 && tab === 'revision'" @count="reviewCount = $event" />
     <AdminTrades v-else-if="codes.length === 0 && tab === 'trueques'" />
     <AdminSuggestions v-else-if="codes.length === 0 && tab === 'buzon'" @count="unreadSuggestions = $event" />
-    <section v-else-if="codes.length === 0 && tab === 'plaza'" class="space-y-3 print:hidden" style="--plaza-offset: 19rem">
+    <section v-else-if="codes.length === 0 && tab === 'plaza'" class="space-y-3 print:hidden" style="--plaza-offset: 25rem">
       <h1>{{ t.plaza.titulo }}</h1>
       <p class="hint">{{ t.plaza.adminAyuda }}</p>
+      <AdminBubbleToggle />
       <PlazaChat :my-id="props.adminId" admin />
     </section>
 
